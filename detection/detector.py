@@ -8,7 +8,7 @@ from ultralytics import YOLO
 
 
 # CẤU HÌNH MẶC ĐỊNH
-DEFAULT_MODEL_PATH    = "best.pt"
+DEFAULT_MODEL_PATH    = "best26.pt"
 DEFAULT_SAVE_DIR      = "violations"
 DEFAULT_CONF          = 0.6
 DEFAULT_IMGSZ         = 640
