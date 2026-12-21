@@ -1,4 +1,12 @@
-
+/**
+ * app.js — Logic JavaScript cho toàn bộ ứng dụng
+ *
+ * Cấu trúc:
+ *   1. TRANG UPLOAD  (index.html)  — initUploadPage()
+ *   2. TRANG VIEW    (view.html)   — initViewPage()
+ *   3. TRANG DASHBOARD             — initDashboardPage()
+ *   4. SHARED        — Hàm API dùng chung
+ */
 
 /* ============================================================
    1. TRANG UPLOAD — index.html
@@ -110,9 +118,18 @@ function initUploadPage() {
    2. TRANG VIEW — view.html
    ============================================================ */
 
+let viewEvidenceModal = null;
+let viewViolationsMap = {};
+
 function initViewPage() {
     const jobId = window.CURRENT_JOB_ID;
     if (!jobId) return;
+
+    viewViolationsMap = {};
+    const modalEl = document.getElementById('viewEvidenceModal');
+    if (modalEl) {
+        viewEvidenceModal = new bootstrap.Modal(modalEl);
+    }
 
     let violationCount = 0;
 
@@ -170,6 +187,12 @@ function initViewPage() {
         const confPct        = (violation.confidence * 100).toFixed(1);
         const timeStr        = formatTimestamp(violation.timestamp);
 
+        viewViolationsMap[violation.id] = {
+            ...violation,
+            orderNum: violationCount,
+            status: violation.status || 'pending',
+        };
+
         const card = document.createElement('div');
         card.className = 'card v-card mb-2';
         card.id = 'vcard-' + violation.id;
@@ -184,12 +207,20 @@ function initViewPage() {
                     <div class="col-6">
                         <p class="text-muted mb-1" style="font-size:0.7rem;">Ảnh gốc</p>
                         <img id="img-raw-${violation.id}"
-                             class="w-100 rounded border" alt="Đang tải...">
+                             class="w-100 rounded border"
+                             style="cursor: pointer;"
+                             title="Bấm để phóng to"
+                             onclick="openViewEvidenceModal(${violation.id})"
+                             alt="Đang tải...">
                     </div>
                     <div class="col-6">
                         <p class="text-muted mb-1" style="font-size:0.7rem;">Ảnh khoanh vùng</p>
                         <img id="img-ann-${violation.id}"
-                             class="w-100 rounded border" alt="Đang tải...">
+                             class="w-100 rounded border"
+                             style="cursor: pointer;"
+                             title="Bấm để phóng to"
+                             onclick="openViewEvidenceModal(${violation.id})"
+                             alt="Đang tải...">
                     </div>
                 </div>
                 <div class="d-flex gap-1" id="actions-${violation.id}">
@@ -200,6 +231,11 @@ function initViewPage() {
                     <button class="btn btn-outline-secondary btn-sm flex-fill"
                             onclick="rejectFromView(${violation.id})">
                         Hủy Bỏ
+                    </button>
+                    <button class="btn btn-outline-primary btn-sm"
+                            onclick="openViewEvidenceModal(${violation.id})"
+                            title="Phóng to xem chi tiết">
+                        Phóng To
                     </button>
                 </div>
                 <div id="actionResult-${violation.id}" class="mt-1 text-center small" style="display:none;"></div>
@@ -243,31 +279,106 @@ function initViewPage() {
 
 async function confirmFromView(id) {
     const result = await apiUpdateStatus(id, 'confirm');
-    if (result) updateViewCard(id, 'confirmed');
+    if (result) {
+        if (viewViolationsMap[id]) viewViolationsMap[id].status = 'confirmed';
+        updateViewCard(id, 'confirmed');
+    }
+    return result;
 }
 
 async function rejectFromView(id) {
     const result = await apiUpdateStatus(id, 'reject');
-    if (result) updateViewCard(id, 'rejected');
+    if (result) {
+        if (viewViolationsMap[id]) viewViolationsMap[id].status = 'rejected';
+        updateViewCard(id, 'rejected');
+    }
+    return result;
 }
 
 function updateViewCard(id, status) {
     const actions = document.getElementById('actions-' + id);
     const result  = document.getElementById('actionResult-' + id);
-    if (actions) actions.style.display = 'none';
+    if (actions) {
+        actions.classList.remove('d-flex');
+        actions.style.display = 'none';
+    }
     if (result) {
-        result.style.display = 'block';
-        if (status === 'confirmed') {
-            result.innerHTML = '<span class="badge bg-success">Đã xác nhận vi phạm</span>';
-        } else {
-            result.innerHTML = '<span class="badge bg-secondary">Đã hủy bỏ</span>';
-        }
+        result.style.display = 'flex';
+        result.className = 'mt-1 d-flex justify-content-between align-items-center small';
+        const badgeHtml = status === 'confirmed'
+            ? '<span class="badge bg-success">Đã xác nhận vi phạm</span>'
+            : '<span class="badge bg-secondary">Đã hủy bỏ</span>';
+        result.innerHTML = `
+            ${badgeHtml}
+            <button class="btn btn-outline-primary btn-sm py-0 px-2"
+                    onclick="openViewEvidenceModal(${id})">
+                Phóng To
+            </button>
+        `;
     }
     const card = document.getElementById('vcard-' + id);
     if (card) {
         card.classList.remove('v-card');
         card.classList.add(status === 'confirmed' ? 'confirmed' : 'rejected');
         card.style.borderLeftColor = status === 'confirmed' ? '#198754' : '#6c757d';
+    }
+}
+
+function openViewEvidenceModal(id) {
+    const v = viewViolationsMap[id];
+    if (!v || !viewEvidenceModal) return;
+
+    const rawFile       = getBasename(v.image_raw);
+    const annotatedFile = getBasename(v.image_annotated);
+    const confPct       = (v.confidence * 100).toFixed(1);
+
+    document.getElementById('viewModalTitle').textContent =
+        `Vi Phạm #${v.orderNum} — Xe ID ${v.bike_id}`;
+
+    const rawImgEl = document.getElementById('viewModalImgRaw');
+    const annImgEl = document.getElementById('viewModalImgAnnotated');
+    rawImgEl.src = '';
+    annImgEl.src = '';
+
+    loadImgWithRetry(rawImgEl, `/api/images/${rawFile}`);
+    loadImgWithRetry(annImgEl, `/api/images/${annotatedFile}`);
+
+    document.getElementById('viewModalInfo').innerHTML = `
+        <div class="row small text-muted g-2">
+            <div class="col-auto"><strong>Thời gian:</strong> ${formatTimestamp(v.timestamp)}</div>
+            <div class="col-auto"><strong>Độ tin cậy:</strong> ${confPct}%</div>
+            <div class="col-auto"><strong>Trạng thái:</strong> ${statusBadge(v.status)}</div>
+        </div>
+    `;
+
+    const footer = document.getElementById('viewModalActions');
+    if (v.status === 'pending') {
+        footer.innerHTML = `
+            <button type="button" class="btn btn-outline-secondary me-auto" data-bs-dismiss="modal">Đóng</button>
+            <button type="button" class="btn btn-outline-secondary" onclick="viewRejectModal(${v.id})">Hủy Bỏ</button>
+            <button type="button" class="btn btn-success" onclick="viewConfirmModal(${v.id})">Xác Nhận Vi Phạm</button>
+        `;
+    } else {
+        footer.innerHTML = `
+            <span class="me-auto">${statusBadge(v.status)}</span>
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Đóng</button>
+        `;
+    }
+
+    viewEvidenceModal.show();
+}
+
+async function viewConfirmModal(id) {
+    const result = await confirmFromView(id);
+    if (result && viewEvidenceModal) {
+        viewEvidenceModal.hide();
+    }
+}
+
+async function viewRejectModal(id) {
+    const result = await rejectFromView(id);
+    if (result && viewEvidenceModal) {
+        viewEvidenceModal.hide();
     }
 }
 
@@ -600,7 +711,13 @@ async function dashDeleteModal(id) {
    ============================================================ */
 
 /**
-
+ * Load ảnh với cơ chế retry tự động.
+ *
+ * Vấn đề: Server lưu ảnh vào disk mất 5-30ms. Nếu browser request
+ * ảnh ngay lập tức, file có thể chưa tồn tại → 404 → ảnh trắng.
+ *
+ * Giải pháp: Nếu load ảnh thất bại, thử lại sau `delay` ms.
+ * Thêm timestamp vào URL để tránh browser cache ảnh lỗi.
  *
  * @param {HTMLImageElement} imgEl   - Thẻ <img> cần load
  * @param {string}           src     - URL gốc của ảnh

@@ -54,8 +54,9 @@ def _get_detector():
         from detection.detector import HelmetViolationDetector
         model_path = os.path.join(
             os.path.dirname(os.path.dirname(os.path.dirname(__file__))),
-            "best.pt"
+            "yolov8-f1.mlpackage"
         )
+        print(model_path)
         _detector = HelmetViolationDetector(
             model_path=model_path,
             save_dir=os.path.join(BASE_DIR, "violations"),

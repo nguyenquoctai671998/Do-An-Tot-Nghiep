@@ -5,12 +5,15 @@ import torch
 from ultralytics import YOLO
 
 MODELS = [
-            "models/YOLOV8/150 epochs - v9/best.pt",
-            "models/YOLOV8/150 epochs - v10/best.pt",
-            "models/YOLO11/150 epochs - v9/best.pt",
-            "models/YOLO11/150 epochs - v10/best.pt",
-            "models/YOLO26/150 epochs - v9/best.pt",
-            "models/YOLO26/150 epochs - v10/best.pt"
+            # "models/YOLOV8/150 epochs - v9/best.pt",
+            # "models/YOLOV8/150 epochs - v10/best.pt",
+            # "models/YOLO11/150 epochs - v9/best.pt",
+            # "models/YOLO11/150 epochs - v10/best.pt",
+            # "models/YOLO26/150 epochs - v9/best.pt",
+            # "models/YOLO26/150 epochs - v10/best.pt",
+            "models/YOLO26/150 epochs - v4/best.pt",
+            "models/YOLO11/150 epochs - v4/best.pt",
+            "models/YOLOV8/150 epochs - v4/best.pt"
         ]
 SOURCE = "uploads/giaothong_khongmu_6.mp4"          # 0 = webcam, or a video path like "test.mp4"
 IMGSZ = 640
